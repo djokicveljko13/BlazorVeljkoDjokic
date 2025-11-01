@@ -1,0 +1,162 @@
+﻿@page "/product/create"
+@page "/product/update/{id:int}"
+@using BlazorVeljkoDjokic.services.Extension
+@inject IProductRepository _ProductRepository
+@inject ICategoryRepository _CategoryRepository
+@inject IJSRuntime _Js
+@inject NavigationManager _NavigationManager
+@inject IWebHostEnvironment _WebHostEnvironment
+
+@if (IsProcessing)
+{
+    <div class="d-flex position-absolute top-50 start-50 translate-middle flex-column align-items-center bg-white p-5 rounded shadow">
+        <img src="~/images/loadingImages.jpg" alt="Učitavanje..." class="mb-3" style="max-width:120px;" />
+        <p class="text-muted">Učitavanje proizvoda...</p>
+    </div>
+}
+else
+{
+    <div class="card shadow-lg border-0 rounded-3 mt-4">
+        <div class="card-header bg-success bg-gradient text-white text-center py-3 rounded-top">
+            <h2 class="mb-0">@(Id > 0 ? "Ažuriraj proizvod" : "Kreiraj proizvod")</h2>
+        </div>
+
+        <div class="card-body p-4">
+            <EditForm Model="@Product" OnValidSubmit="UpsertProduct">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Naziv proizvoda</label>
+                    <InputText @bind-Value="Product.Name" class="form-control" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Cena</label>
+                    <InputNumber @bind-Value="Product.Price" class="form-control" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Opis</label>
+                    <InputTextArea @bind-Value="Product.Description" class="form-control" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Specijalna oznaka</label>
+                    <InputText @bind-Value="Product.SpecialTag" class="form-control" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Kategorija</label>
+                    <InputSelect @bind-Value="Product.CategoryId" class="form-control">
+                        <option value="">-- Izaberi kategoriju --</option>
+                        @foreach (var category in Categories)
+                        {
+                            <option value="@category.Id">@category.Name</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="mb-3">
+                    <label for="customFile" class="form-label">Slika proizvoda</label>
+                    <InputFile OnChange="LoadFiles" class="form-control" id="customFile" accept="image/*" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(Product.ImageUrl))
+                {
+                    <div class="mb-3 text-center">
+                        <img src="@Product.ImageUrl" alt="Preview" class="img-thumbnail" style="max-height:150px;" />
+                    </div>
+                }
+
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-save"></i> Sačuvaj
+                    </button>
+                    <a href="/product" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> Nazad
+                    </a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Product Product { get; set; } = new Product();
+    private List<Category> Categories { get; set; } = new();
+    private bool IsProcessing { get; set; } = true;
+
+    private string? _directoryPath;
+
+    protected override Task OnInitializedAsync()
+    {
+        // pravi folder wwwroot/images/NewFolder
+        _directoryPath = Path.Combine(_WebHostEnvironment.WebRootPath, "images", "NewFolder");
+        return base.OnInitializedAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadData();
+            IsProcessing = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadData()
+    {
+        await Task.Delay(500); 
+
+        Categories = _CategoryRepository.GetAll().ToList();
+
+        if (Id > 0)
+        {
+            Product = _ProductRepository.Get(Id);
+        }
+    }
+
+    private async Task UpsertProduct()
+    {
+        IsProcessing = true;
+
+        if (Product.Id == 0)
+        {
+            _ProductRepository.Create(Product);
+            await _Js.ToastrSucces("Proizvod uspešno kreiran");
+        }
+        else
+        {
+            _ProductRepository.Update(Product);
+            await _Js.ToastrSucces("Proizvod uspešno ažuriran");
+        }
+
+        IsProcessing = false;
+        _NavigationManager.NavigateTo("/product");
+    }
+
+    private async Task LoadFiles(InputFileChangeEventArgs arg)
+    {
+        var file = arg.File;
+        var fileInfo = new FileInfo(file.Name);
+
+        
+        var newFileName = $"{Guid.NewGuid()}{fileInfo.Extension}";
+
+        if (!Directory.Exists(_directoryPath))
+        {
+            Directory.CreateDirectory(_directoryPath);
+        }
+
+        var path = Path.Combine(_directoryPath, newFileName);
+
+        await using var fileStream = new FileStream(path, FileMode.Create, FileAccess.Write);
+        await file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024).CopyToAsync(fileStream);
+
+        // ovde pamti relativnu putanju
+        Product.ImageUrl = $"/images/NewFolder/{newFileName}";
+    }
+}

@@ -12,47 +12,69 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IEmailSender<ApplicationUser> EmailSender
 @inject ILogger<Register> Logger
+@inject RoleManager<IdentityRole> RoleManager
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Register</PageTitle>
+<PageTitle>Registracija</PageTitle>
 
-<h1>Register</h1>
+<!-- Tamna, centrirana forma -->
+<div class="container-fluid d-flex justify-content-center align-items-center vh-100 bg-dark">
+    <div class="card bg-secondary text-light shadow-lg border-0 rounded-4 p-4" style="width: 100%; max-width: 450px;">
+	    <h2 class="text-center mb-4" style="color: #4ADE80;">Kreiraj novi nalog</h2>
 
-<div class="row">
-    <div class="col-lg-6">
         <StatusMessage Message="@Message" />
+
         <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
             <DataAnnotationsValidator />
-            <h2>Create a new account.</h2>
-            <hr />
-            <ValidationSummary class="text-danger" role="alert" />
+            <ValidationSummary class="text-warning mb-3" role="alert" />
+
             <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.Email" id="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                <label for="Input.Email">Email</label>
-                <ValidationMessage For="() => Input.Email" class="text-danger" />
+                <InputText @bind-Value="Input.Email" id="Input.Email" class="form-control bg-dark text-light border-0 border-bottom" autocomplete="username" aria-required="true" placeholder="ime@primer.com" />
+                <label for="Input.Email" class="text-light">E-mail</label>
+                <ValidationMessage For="() => Input.Email" class="text-warning" />
             </div>
+
             <div class="form-floating mb-3">
-                <InputText type="password" @bind-Value="Input.Password" id="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
-                <label for="Input.Password">Password</label>
-                <ValidationMessage For="() => Input.Password" class="text-danger" />
+                <InputText type="password" @bind-Value="Input.Password" id="Input.Password" class="form-control bg-dark text-light border-0 border-bottom" autocomplete="new-password" aria-required="true" placeholder="Lozinka" />
+                <label for="Input.Password" class="text-light">Lozinka</label>
+                <ValidationMessage For="() => Input.Password" class="text-warning" />
             </div>
-            <div class="form-floating mb-3">
-                <InputText type="password" @bind-Value="Input.ConfirmPassword" id="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
-                <label for="Input.ConfirmPassword">Confirm Password</label>
-                <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+
+            <div class="form-floating mb-4">
+                <InputText type="password" @bind-Value="Input.ConfirmPassword" id="Input.ConfirmPassword" class="form-control bg-dark text-light border-0 border-bottom" autocomplete="new-password" aria-required="true" placeholder="Ponovi lozinku" />
+                <label for="Input.ConfirmPassword" class="text-light">Potvrda lozinke</label>
+                <ValidationMessage For="() => Input.ConfirmPassword" class="text-warning" />
             </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Register</button>
+
+            <button type="submit" class="w-100 btn btn-lg btn-success shadow-sm">Registruj se</button>
         </EditForm>
     </div>
-    <div class="col-lg-4 col-lg-offset-2">
-        <section>
-            <h3>Use another service to register.</h3>
-            <hr />
-            <ExternalLoginPicker />
-        </section>
-    </div>
 </div>
+
+<style>
+    .form-control:focus {
+        background-color: #1f1f1f !important;
+        border-color: #198754 !important;
+        box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25);
+    }
+
+    .form-floating > label {
+        color: #bfbfbf;
+    }
+
+    .form-floating > .form-control:focus ~ label {
+        color: #05ff05;
+    }
+
+    .card {
+        backdrop-filter: blur(8px);
+    }
+
+    body {
+        background-color: #121212;
+    }
+</style>
 
 @code {
     private IEnumerable<IdentityError>? identityErrors;
@@ -63,7 +85,7 @@
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
-    private string? Message => identityErrors is null ? null : $"Error: {string.Join(", ", identityErrors.Select(error => error.Description))}";
+    private string? Message => identityErrors is null ? null : $"Greška: {string.Join(", ", identityErrors.Select(error => error.Description))}";
 
     public async Task RegisterUser(EditContext editContext)
     {
@@ -80,7 +102,18 @@
             return;
         }
 
-        Logger.LogInformation("User created a new account with password.");
+        Logger.LogInformation("Korisnik je uspešno kreirao novi nalog sa lozinkom.");
+
+        if (Input.Role is not null)
+        {
+            if(!await RoleManager.RoleExistsAsync(SD.Role_User))
+            {   
+                await RoleManager.CreateAsync(new IdentityRole(SD.Role_User));
+                await RoleManager.CreateAsync(new IdentityRole(SD.Role_Admin));
+            }
+
+            await UserManager.AddToRoleAsync(user, Input.Role);
+        }
 
         var userId = await UserManager.GetUserIdAsync(user);
         var code = await UserManager.GenerateEmailConfirmationTokenAsync(user);
@@ -110,8 +143,8 @@
         }
         catch
         {
-            throw new InvalidOperationException($"Can't create an instance of '{nameof(ApplicationUser)}'. " +
-                $"Ensure that '{nameof(ApplicationUser)}' is not an abstract class and has a parameterless constructor.");
+            throw new InvalidOperationException($"Ne mogu da kreiram instancu klase '{nameof(ApplicationUser)}'. " +
+                $"Proveri da '{nameof(ApplicationUser)}' nije apstraktna klasa i da ima konstruktor bez parametara.");
         }
     }
 
@@ -119,27 +152,29 @@
     {
         if (!UserManager.SupportsUserEmail)
         {
-            throw new NotSupportedException("The default UI requires a user store with email support.");
+            throw new NotSupportedException("Ova forma zahteva da UserStore podržava rad sa e-mail adresama.");
         }
         return (IUserEmailStore<ApplicationUser>)UserStore;
     }
 
     private sealed class InputModel
     {
-        [Required]
-        [EmailAddress]
-        [Display(Name = "Email")]
+        [Required(ErrorMessage = "E-mail adresa je obavezna.")]
+        [EmailAddress(ErrorMessage = "Unesite ispravnu e-mail adresu.")]
+        [Display(Name = "E-mail")]
         public string Email { get; set; } = "";
 
-        [Required]
-        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [Required(ErrorMessage = "Lozinka je obavezna.")]
+        [StringLength(100, ErrorMessage = "{0} mora imati najmanje {2} i najviše {1} karaktera.", MinimumLength = 6)]
         [DataType(DataType.Password)]
-        [Display(Name = "Password")]
+        [Display(Name = "Lozinka")]
         public string Password { get; set; } = "";
 
         [DataType(DataType.Password)]
-        [Display(Name = "Confirm password")]
-        [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+        [Display(Name = "Potvrdi lozinku")]
+        [Compare("Password", ErrorMessage = "Lozinka i potvrda lozinke se ne poklapaju.")]
         public string ConfirmPassword { get; set; } = "";
+
+        public string? Role { get; set; }
     }
 }

@@ -1,7 +1,10 @@
 using BlazorVeljkoDjokic.Components;
 using BlazorVeljkoDjokic.Components.Account;
 using BlazorVeljkoDjokic.Data;
+using BlazorVeljkoDjokic.Repository;
+using BlazorVeljkoDjokic.Repository.IRepository;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +15,10 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<ICategoryRepository,CategoryRepository>();
+builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IShoppingCartRepository,ShoppingCartRepository>();
+builder.Services.AddScoped<IOrderRepositorz, OrderRepositorycs>();
 builder.Services.AddScoped<IdentityUserAccessor>();
 builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
@@ -22,14 +29,25 @@ builder.Services.AddAuthentication(options =>
         options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
     })
     .AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+
+
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(20); // trajanje sesije
+    options.SlidingExpiration = false;
+    options.Cookie.MaxAge = null;
+});
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = true)
-    .AddEntityFrameworkStores<ApplicationDbContext>()
+ builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = true)
+     .AddRoles<IdentityRole>()
+     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
 
@@ -53,6 +71,20 @@ app.UseHttpsRedirection();
 
 
 app.UseAntiforgery();
+bool cleared = false;
+app.Use(async (context, next) =>
+{
+    
+    if (!cleared && context.Request.Path == "/" && context.User.Identity?.IsAuthenticated == true)
+    {
+        var signInManager = context.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
+        await signInManager.SignOutAsync();
+        cleared = true;
+    }
+
+    await next();
+});
+
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

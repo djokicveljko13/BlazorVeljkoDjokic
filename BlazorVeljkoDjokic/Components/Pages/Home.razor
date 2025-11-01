@@ -1,7 +1,202 @@
 ﻿@page "/"
+@using System.Globalization
+@using BlazorVeljkoDjokic.services
+@using Microsoft.IdentityModel.Tokens
+@inject AuthenticationStateProvider _AuthenticationStateProvider
+@inject IJSRuntime _JS
+@rendermode InteractiveServer
+@inject NavigationManager _NavigationManager
+@inject IProductRepository _productRepository
+@inject ICategoryRepository _categoryRepository
+@inject IShoppingCartRepository _ShoppingCartRepository
 
-<PageTitle>Home</PageTitle>
 
-<h1>Hello, world!</h1>
+<PageTitle>Početna</PageTitle>
 
-Welcome to your new app.
+@if (IsProcessing)
+{
+   <div class="position-absolute top-50 start-50 translate-middle d-flex flex-column align-items-center justify-content-center bg-white p-5 rounded shadow text-center">
+    <img src="data:image/jpeg;base64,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" alt="Učitavanje..." class="mb-3" style="max-width:120px;" />
+    <p class="text-muted mt-2">Učitavanje kategorija...</p>
+</div>
+
+}
+else
+{
+    <div class="container-fluid px-0 m-0 full-width">
+        <!-- Gornji baner sa pretragom -->
+        <div class="jumbotron-custom">
+            <div class="m-auto d-flex align-items-center" style="width: 400px; height: 50vh;">
+                <div class="d-flex align-items-center" style="width: 100%;">
+                    <input type="text" class="form-control rounded-pill"
+                    @bind:event="oninput" @bind:get="_searchText" @bind:set="FilterProdByName"
+                           placeholder="Pretraži proizvode..."
+                           style="width: 100%; padding: 20px;">
+                    <span style="position: relative; left: -43px;">
+                        <i class="bi bi-search"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kategorije iz baze -->
+        <div class="content px-4 m-2">
+            <ul class="nav nav-underline justify-content-center mb-2">
+                <li class="nav-item">
+                    <span class="nav-link @( _selectedCategory == 0 ? "active" : "" )" style="cursor: pointer"
+                          @onclick="@(() => FilterProduct(0))">Svi proizvodi</span>
+                </li>
+                @if (Categories != null && Categories.Any())
+                {
+                    @foreach (var cat in Categories)
+                    {
+                        <li class="nav-item">
+                            <span class="nav-link @( _selectedCategory == cat.Id ? "active" : "" )" style="cursor: pointer"
+                                  @onclick="@(() => FilterProduct(cat.Id))">@cat.Name</span>
+                        </li>
+                    }
+                }
+            </ul>
+
+            <!-- Kartice proizvoda -->
+            <div class="row mt-4 mx-1">
+                @if (Products != null && Products.Any())
+                {
+                    @foreach (var product in filterProducts)
+                    {
+                        <div class="col-12 col-md-6 col-lg-4 pe-3 mb-5">
+                            <div class="card shadow-sm">
+                                <div class="mt-3 mb-2 row">
+                                    <div class="col-6 px-3">
+                                        @if (!string.IsNullOrEmpty(product.SpecialTag))
+                                        {
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-star-fill"></i> @product.SpecialTag
+                                            </span>
+                                        }
+                                    </div>
+                                    <div class="col-6 text-end px-3 fw-bold text-dark">
+                                        @product.Price.ToString("0.00 €", CultureInfo.InvariantCulture)
+                                    </div>
+                                </div>
+
+                                <div class="text-center">
+                                    <img class="card-img-top img-thumbnail img-rounded w-50 mt-2"
+                                         src="@(!string.IsNullOrEmpty(product.ImageUrl) ? product.ImageUrl : "images/default.png")"
+                                         alt="Slika proizvoda">
+                                </div>
+
+                                <div class="card-body">
+                                    <h5 class="card-title text-center lead text-success">@product.Name</h5>
+                                    <div class="text-center">
+                                        <button class="btn btn-success w-100" @onclick="() => AddToCart(product)">
+                                            <i class="bi bi-cart3"></i> Dodaj u korpu
+                                        </button>
+                                    </div>
+                                    <p class="card-text mt-2 text-muted">
+                                        @product.Description
+                                    </p>
+                                    <p class="card-text text-muted">
+                                        <small>Kategorija: @product.Category?.Name</small>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-center text-muted">Nema dostupnih proizvoda.</p>
+                }
+            </div> <!-- zatvaranje .row -->
+        </div> <!-- zatvaranje .content -->
+    </div> <!-- zatvaranje .container-fluid -->
+}
+
+@code {
+    private IEnumerable<Product> Products = new List<Product>();
+    private IEnumerable<Category> Categories = new List<Category>();
+    private IEnumerable<Product> filterProducts = new List<Product>();
+    private int _selectedCategory = 0;
+    private string _searchText = "";
+    private bool IsProcessing { get; set; } = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadProducts();
+            await LoadCategories();
+            IsProcessing = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadProducts()
+    {
+        await Task.Delay(2000);
+        Products = _productRepository.GetAll();
+        filterProducts = Products; // default svi proizvodi
+    }
+
+    private async Task LoadCategories()
+    {
+        Categories = _categoryRepository.GetAll();
+    }
+
+    private async Task AddToCart(Product prod)
+    {
+	    var authState = await _AuthenticationStateProvider.GetAuthenticationStateAsync();
+	    var user = authState.User;
+	    var authenticated = user.Identity is not null && user.Identity.IsAuthenticated;
+
+	    if (!authenticated)
+	    {
+		    _NavigationManager.NavigateTo("/Account/Login",forceLoad:true);
+	    }
+	    else
+	    {
+		    var userId = user.FindFirst(u => u.Type.Contains("nameidentifier"))?.Value;
+
+		    var result = await _ShoppingCartRepository.UpdateCartAsync(userId, prod.Id, 1);
+		    if (result)
+		    {
+			    _JS.ToastrSucces("Dodat proizvod u korpu");
+		    }
+		    else
+		    {
+			    _JS.ToastrError("Greska");
+		    }
+	    }
+
+    }
+
+    private void FilterProduct(int categoryId)
+    {
+        _selectedCategory = categoryId;
+
+        if (categoryId == 0)
+        {
+            filterProducts = Products;
+            return;
+        }
+
+        filterProducts = Products.Where(u => u.CategoryId == categoryId).ToList();
+        _searchText = string.Empty;
+    }
+
+    private void FilterProdByName(string nameOfSearch)
+    {
+        if (string.IsNullOrWhiteSpace(nameOfSearch))
+        {
+            filterProducts = Products;
+        }
+        else
+        {
+            filterProducts = Products
+                .Where(p => p.Name.Contains(nameOfSearch, StringComparison.InvariantCultureIgnoreCase))
+                .ToList();
+        }
+        _searchText = nameOfSearch;
+    }
+}

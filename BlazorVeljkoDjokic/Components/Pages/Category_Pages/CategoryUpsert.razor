@@ -1,0 +1,87 @@
+﻿@page "/category/create"
+@page "/category/update/{id:int}"
+@using BlazorVeljkoDjokic.services.Extension
+@inject ICategoryRepository _CategoryRepository
+@inject IJSRuntime _Js
+@inject NavigationManager _NavigationManager
+
+@if (IsProcessing)
+{
+    <div class="d-flex position-absolute top-50 start-50 translate-middle flex-column align-items-center bg-white p-5 rounded shadow">
+        <img src="~/images/loadingImages.jpg" alt="Učitavanje..." class="mb-3" style="max-width:120px;" />
+        <p class="text-muted">Učitavanje kategorije...</p>
+    </div>
+}
+else
+{
+    <div class="card shadow-lg border-0 rounded-3 mt-4">
+        <div class="card-header bg-primary bg-gradient text-white text-center py-3 rounded-top">
+            <h2 class="mb-0">@(Id > 0 ? "Ažuriraj kategoriju" : "Kreiraj kategoriju")</h2>
+        </div>
+
+        <div class="card-body p-4">
+            <EditForm Model="@Category" OnValidSubmit="UpsertCategory">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Naziv kategorije</label>
+                    <InputText @bind-Value="Category.Name" class="form-control" />
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-save"></i> Sačuvaj
+                    </button>
+                    <a href="/category" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> Nazad
+                    </a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Category Category { get; set; } = new Category();
+    private bool IsProcessing { get; set; } = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadCategory();
+            IsProcessing = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadCategory()
+    {
+        await Task.Delay(1000); // simulacija čekanja
+        if (Id > 0)
+        {
+            Category = _CategoryRepository.Get(Id);
+        }
+    }
+
+    private async Task UpsertCategory()
+    {
+        IsProcessing = true;
+
+        if (Category.Id == 0)
+        {
+            _CategoryRepository.Create(Category);
+            await _Js.ToastrSucces("Kategorija uspešno kreirana");
+        }
+        else
+        {
+            _CategoryRepository.Update(Category);
+            await _Js.ToastrSucces("Kategorija uspešno ažurirana");
+        }
+
+        IsProcessing = false;
+        _NavigationManager.NavigateTo("/category");
+    }
+}

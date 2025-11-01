@@ -10,59 +10,107 @@
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Log in</PageTitle>
+<PageTitle>Prijava</PageTitle>
 
-<h1>Log in</h1>
-<div class="row">
-    <div class="col-lg-6">
-        <section>
+<div class="container-fluid d-flex align-items-center justify-content-center vh-100 bg-dark">
+    <div class="card bg-secondary text-light shadow-lg border-0 rounded-4 p-4" style="max-width: 450px; width: 100%;">
+        <div class="card-body p-3">
+            <h2 class="text-center mb-4" style="color: #4ADE80;">Prijava</h2>
+
             <StatusMessage Message="@errorMessage" />
+
             <EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
                 <DataAnnotationsValidator />
-                <h2>Use a local account to log in.</h2>
-                <hr />
-                <ValidationSummary class="text-danger" role="alert" />
+                <ValidationSummary class="text-warning mb-3" role="alert" />
+
                 <div class="form-floating mb-3">
-                    <InputText @bind-Value="Input.Email" id="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                    <label for="Input.Email" class="form-label">Email</label>
-                    <ValidationMessage For="() => Input.Email" class="text-danger" />
+                    <InputText @bind-Value="Input.Email" id="Input.Email"
+                               class="form-control bg-dark text-light border-0 border-bottom"
+                               autocomplete="username" aria-required="true" placeholder="ime@primer.com" />
+                    <label for="Input.Email" class="text-light">Email adresa</label>
+                    <ValidationMessage For="() => Input.Email" class="text-warning small" />
                 </div>
+
                 <div class="form-floating mb-3">
-                    <InputText type="password" @bind-Value="Input.Password" id="Input.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="password" />
-                    <label for="Input.Password" class="form-label">Password</label>
-                    <ValidationMessage For="() => Input.Password" class="text-danger" />
+                    <InputText type="password" @bind-Value="Input.Password" id="Input.Password"
+                               class="form-control bg-dark text-light border-0 border-bottom"
+                               autocomplete="current-password" aria-required="true" placeholder="Lozinka"  />
+                    <label for="Input.Password" class="text-light">Lozinka</label>
+                    <ValidationMessage For="() => Input.Password" class="text-warning small" />
                 </div>
-                <div class="checkbox mb-3">
-                    <label class="form-label">
-                        <InputCheckbox @bind-Value="Input.RememberMe" class="darker-border-checkbox form-check-input" />
-                        Remember me
+
+                <div class="form-check mb-4">
+                    <InputCheckbox @bind-Value="Input.RememberMe" id="Input.RememberMe" class="form-check-input" />
+                    <label class="form-check-label text-light" for="Input.RememberMe">
+                        Zapamti me
                     </label>
                 </div>
-                <div>
-                    <button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
-                </div>
-                <div>
-                    <p>
-                        <a href="Account/ForgotPassword">Forgot your password?</a>
+
+                <button type="submit" class="btn btn-success w-100 py-2 mb-3 shadow-sm">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Prijavi se
+                </button>
+
+                <div class="text-center">
+                    <p class="mb-1">
+                        <a href="Account/ForgotPassword" class="auth-link">Zaboravljena lozinka?</a>
+                    </p>
+                    <p class="mb-1">
+                        <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))" class="auth-link">Napravi novi nalog</a>
                     </p>
                     <p>
-                        <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Register as a new user</a>
-                    </p>
-                    <p>
-                        <a href="Account/ResendEmailConfirmation">Resend email confirmation</a>
+                        <a href="Account/ResendEmailConfirmation" class="auth-link">Ponovo pošalji potvrdu email-a</a>
                     </p>
                 </div>
             </EditForm>
-        </section>
-    </div>
-    <div class="col-lg-4 col-lg-offset-2">
-        <section>
-            <h3>Use another service to log in.</h3>
-            <hr />
-            <ExternalLoginPicker />
-        </section>
+
+            <hr class="border-light" />
+        </div>
     </div>
 </div>
+
+<style>
+    .form-control:focus {
+        background-color: #1f1f1f !important;
+        border-color: #198754 !important;
+        box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25);
+    }
+
+    .form-floating > label {
+        color: #bfbfbf;
+    }
+
+    .form-floating > .form-control:focus ~ label {
+        color: #69d37a;
+    }
+
+    .card {
+        backdrop-filter: blur(8px);
+    }
+
+    
+    .auth-link {
+        color: #4ADE80 !important; /* svetlo-zelena */
+        text-decoration: none !important;
+        font-weight: 500;
+        transition: color 0.2s ease-in-out;
+    }
+
+        .auth-link:hover {
+            color: #69ff9c !important;
+            text-decoration: underline !important;
+        }
+
+    body {
+        background-color: #121212;
+    }
+
+    .form-control::placeholder {
+        color: #9ca3af; 
+        font-style: italic; 
+        opacity: 1; 
+        font-size: 0.95rem; 
+    }
+</style>
 
 @code {
     private string? errorMessage;
@@ -80,16 +128,15 @@
     {
         if (HttpMethods.IsGet(HttpContext.Request.Method))
         {
-            // Clear the existing external cookie to ensure a clean login process
+            // Očisti spoljašnji cookie pre nove prijave
             await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         }
     }
 
     public async Task LoginUser()
     {
-        // This doesn't count login failures towards account lockout
-        // To enable password failures to trigger account lockout, set lockoutOnFailure: true
-        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, false, lockoutOnFailure: false);
+
         if (result.Succeeded)
         {
             Logger.LogInformation("User logged in.");
@@ -108,21 +155,21 @@
         }
         else
         {
-            errorMessage = "Error: Invalid login attempt.";
+            errorMessage = "Greška: Neispravan pokušaj prijave.";
         }
     }
 
     private sealed class InputModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Email je obavezan.")]
+        [EmailAddress(ErrorMessage = "Unesite validan email.")]
         public string Email { get; set; } = "";
 
-        [Required]
+        [Required(ErrorMessage = "Lozinka je obavezna.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = "";
 
-        [Display(Name = "Remember me?")]
+        [Display(Name = "Zapamti me")]
         public bool RememberMe { get; set; }
     }
 }

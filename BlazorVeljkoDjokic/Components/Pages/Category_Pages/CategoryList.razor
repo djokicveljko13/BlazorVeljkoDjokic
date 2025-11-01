@@ -1,0 +1,113 @@
+﻿@page "/category"
+@using BlazorVeljkoDjokic.Components.shared
+@inject ICategoryRepository _CategoryRepository
+@inject IJSRuntime _Js
+
+
+
+@if (IsProcessing)
+{
+	<div class="d-flex position-absolute top-50 start-50 translate-middle flex-column align-items-center bg-white p-5 rounded shadow">
+		<img src="~/images/loadingImages.jpg" alt="Učitavanje..." class="mb-3" style="max-width:120px;" />
+		<p class="text-muted">Učitavanje kategorija...</p>
+	</div>
+}
+else
+{
+	<div class="card shadow-lg border-0 rounded-3 mt-4">
+		<div class="card-header bg-primary bg-gradient text-white text-center py-3 rounded-top">
+			<h2 class="mb-0">Lista kategorija</h2>
+		</div>
+
+		<div class="card-body p-4">
+			<div class="row pb-3">
+				<div class="col-12 text-end">
+					<a href="category/create" class="btn btn-primary d-flex align-items-center justify-content-center gap-2" style="width:250px;">
+						<i class="bi bi-plus-square">Dodaj novu kategoriju</i>
+					</a>
+				</div>
+			</div>
+			@if (Categories.Any())
+			{
+				<table class="table table-bordered table-striped">
+					
+					
+					
+					<thead>
+					<tr>
+						<th>Naziv</th>
+						<th></th>
+						
+
+					</tr>
+
+					</thead>
+					<tbody>
+					@foreach (var obj in Categories)
+					{
+						<tr>
+							<td>@obj.Name</td>
+							<td>
+								<a href="@($"category/update/{obj.Id}")" class="btn btn-primary">
+										<i class="bi bi-pencil-square"></i>Izmeni
+								</a>
+								
+								<button class="btn btn-danger" @onclick="() => HandleDelete(obj.Id)">
+									<i class="bi bi-trash"></i> Delete
+								</button>
+							</td>
+						</tr>
+					}
+					
+					
+					
+
+					</tbody>
+					
+					
+
+				</table>
+			}
+		</div>
+	</div>
+}
+
+@code {
+	private bool IsProcessing { get; set; } = true;
+	private IEnumerable<Category> Categories { get; set; } = new List<Category>();
+	protected override async Task OnInitializedAsync()
+	{
+
+	}
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (firstRender)
+		{
+			await LoadCategories();
+			IsProcessing = false;
+			StateHasChanged();
+
+		}
+
+	}
+
+	private async Task LoadCategories()
+	{
+		await Task.Delay(3000);
+		Categories=_CategoryRepository.GetAll();
+	}
+
+	private async Task HandleDelete(int id)
+	{
+		var confirmed = await _Js.InvokeAsync<bool>("confirm", 
+			$"Da li ste sigurni da želite da obrišete kategoriju #{id}?");
+
+		if (confirmed)
+		{
+			_CategoryRepository.Delete(id);
+			await LoadCategories();
+		}
+	}
+
+}
